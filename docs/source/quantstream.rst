@@ -2639,6 +2639,55 @@ Futures contracts such as Henry Hub Natural Gas (``NG``, ``MNG``, ``QG``), WTI C
 * **Scale-Free Microstructure + Domain Exogenous Fusion:** Rather than feeding raw unscaled prices or static daily indicators into the model, QuantStream Futures pairs dimensionless tick-level dynamics with run-to-run GribStream degree-day revisions for natural gas contracts.
 * **Probability-Calibrated Execution:** Instead of acting on brittle threshold crossings alone, downstream TML inference publishes multi-class probabilities (``BUY``, ``SELL``, ``HOLD``) that are gated by ``minpredictionaccuracy`` before touching risk sizing or IBKR order routing.
 
+QuantStream Futures vs. Commercial Trading Tools
+================================================
+
+Commercial algorithmic trading and quantitative platforms (such as QuantConnect, NinjaTrader, or off-the-shelf signal and execution suites) are typically built around historical bar simulation, vendor-managed infrastructure, or generic multi-asset abstractions. **QuantStream Futures** paired with **Transactional Machine Learning (TML)** is designed as a streaming-native, contract-aware, self-hosted futures execution system.
+
+Feature-by-Feature Comparison
+-----------------------------
+
+.. list-table:: QuantStream Futures + TML vs. Commercial Trading Platforms
+   :header-rows: 1
+   :widths: 22 39 39
+
+   * - Capability
+     - Commercial Trading Platforms
+     - QuantStream Futures + TML
+
+   * - **Processing Model**
+     - Often bar-centric or backtest-first frameworks adapted to live trading, with platform-imposed event loops and batch/query delays.
+     - **Stream-first TML**: continuous in-memory sliding-window feature computation over live ticks and Kafka streams without SQL or batch bottlenecks.
+
+   * - **Exogenous & Domain Signals**
+     - Generic market feeds; custom external fundamentals (such as multi-run weather forecast revisions) usually require external scripts, cron jobs, or workarounds.
+     - **Native meteorological + regulatory fusion**: real-time GribStream run-to-run HDD/CDD shifts across demand hubs (Chicago, New York, Houston) for gas contracts (``NG``, ``MNG``, ``QG``) plus dynamic EIA storage release window gating.
+
+   * - **Contract & Tick Precision**
+     - Often relies on generic wrapper objects or continuous-contract conventions that can obscure exact contract or tick behavior.
+     - **Explicit per-contract specs**: exact multipliers (``1000``, ``10000``, ``2500``, ``100``, ``42000``, ``2``), ``minTick`` price rounding, ``contract_month`` handling, and a dedicated futures-only runtime isolated from equities.
+
+   * - **Risk & P&L Controls**
+     - Frequently centered on percentage thresholds, share-style conventions, or platform-specific portfolio rules.
+     - **Contract- & dollar-native risk engine**: sizes in whole contracts against trade budget and contract caps, calculates dollar P&L via points, multipliers, and contracts, enforces dollar stops and net profit targets (after round-trip commissions), and halts new buys on a daily realized loss limit.
+
+   * - **Ownership & Cost Structure**
+     - Recurring platform/node subscriptions, vendor lock-in, and opaque black-box execution or cloud layers.
+     - **Self-hosted & transparent**: runs in your own containerized environment with full control over configuration, Kafka topics, audit logs, trade CSVs, and IBKR order execution.
+
+Why QuantStream Futures + TML Exceeds Commercial Tools
+------------------------------------------------------
+
+* **Real-Time Alignment with Fast Markets:** Futures prices react rapidly to order flow and scheduled or weather-driven catalysts. TML keeps feature extraction (tick returns, session drift, range position, realized volatility, moving-average distance, acceleration, and degree-day deltas) and probability-gated signals tightly coupled to live stream events.
+* **Domain-Specific Natural Gas Intelligence:** Natural gas contracts (``NG``, ``MNG``, ``QG``) respond directly to temperature forecast revisions and weekly storage reports. Embedding run-to-run HDD/CDD deltas and EIA release window pauses directly into the pipeline addresses domain mechanics that generic commercial tools treat as secondary.
+* **True Dollar & Contract Risk Discipline:** Point moves carry vastly different dollar impact across ``MNG``, ``NG``, ``MCL``, ``CL``, ``RB``, ``HO``, and ``MNQ``. QuantStream anchors contract counts, stop-losses, net profit targets, and daily loss kill-switches directly to contract multipliers and USD.
+* **Architectural Independence:** Keeping futures in a dedicated container/solution with transparent logs and configurable risk gates gives you full operational control without platform lock-in.
+
+When Commercial Tools Still Fit
+-------------------------------
+
+Commercial platforms remain useful for rapid out-of-the-box historical data access or quick template prototyping when you prefer not to manage your own streaming infrastructure or market data adapters. For custom streaming machine learning, domain-specific weather and event gating, contract-level dollar risk enforcement, and full infrastructure ownership, QuantStream Futures provides a stronger foundation.
+
 The 11-Dimensional Futures Feature Vector
 ---------------------------------------
 
