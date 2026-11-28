@@ -1,5 +1,5 @@
 ========================================================================================
-QuantStream AI: Real-Time Streaming Engine for Financial Intra-Day Stock Trading
+QuantStream AI: Real-Time Streaming Engine for Financial Intra-Day Stock Trading and Futures Market
 ========================================================================================
 
 **Objective of QuantStream AI is to democratize High Frequency Trading (HFT).  QuantStream is Mid-Frequency Trading (MFT) that can be run on any desktop or laptop without any expensive hardware, that is required for HFT, but with equal capability of fast algorithmic trading that anyone can use.**
@@ -7,6 +7,67 @@ QuantStream AI: Real-Time Streaming Engine for Financial Intra-Day Stock Trading
 This document specifies the technical architecture for real-time quantitative feature engineering, dynamic target classification, in-memory model training, and continuous probability inference using **Transactional Machine Learning (TML)**. 
 
 Unlike Conventional Machine Learning (CML)—which relies on static, pre-trained global models—TML treats model fitting as a continuous, transient event bound directly to rolling offset windows in Apache Kafka.
+
+QuantStream can also autonmously trade futures contracts on NYMEX/CME such as: NG, MNG, QG, MCL, CL, RB, HO, MNQ 
+
+.. list-table:: QuantStream Futures Contracts Reference
+   :header-rows: 1
+   :widths: 10 28 11 22 15 14
+
+   * - Ticker
+     - Contract Name
+     - Exchange
+     - Multiplier & Tick Value
+     - Weather Shifts
+     - EIA Gate
+   * - ``NG``
+     - Henry Hub Natural Gas Futures
+     - NYMEX
+     - 10,000 MMBtu ($10.00 / $0.001)
+     - Enabled (HDD/CDD)
+     - Enabled
+   * - ``MNG``
+     - Micro Henry Hub Natural Gas Futures
+     - NYMEX
+     - 1,000 MMBtu ($1.00 / $0.001)
+     - Enabled (HDD/CDD)
+     - Enabled
+   * - ``QG``
+     - E-mini Henry Hub Natural Gas Futures
+     - NYMEX
+     - 2,500 MMBtu ($12.50 / $0.005)
+     - Enabled (HDD/CDD)
+     - Enabled
+   * - ``MCL``
+     - Micro WTI Crude Oil Futures
+     - NYMEX
+     - 100 bbl ($1.00 / $0.01)
+     - Disabled
+     - Disabled
+   * - ``CL``
+     - Light Sweet Crude Oil (WTI) Futures
+     - NYMEX
+     - 1,000 bbl ($10.00 / $0.01)
+     - Disabled
+     - Disabled
+   * - ``RB``
+     - RBOB Gasoline Futures
+     - NYMEX
+     - 42,000 gal ($4.20 / $0.0001)
+     - Disabled
+     - Disabled
+   * - ``HO``
+     - NY Harbor ULSD (Heating Oil) Futures
+     - NYMEX
+     - 42,000 gal ($4.20 / $0.0001)
+     - Disabled
+     - Disabled
+   * - ``MNQ``
+     - Micro E-mini Nasdaq-100 Index Futures
+     - CME
+     - $2 x Index ($0.50 / 0.25 pt)
+     - Disabled
+     - Disabled
 
 .. important::
 
@@ -2493,6 +2554,65 @@ QuantStream Futures Documentation
 .. contents:: Table of Contents
    :depth: 3
    :local:
+
+.. list-table:: QuantStream Futures Contracts Reference
+   :header-rows: 1
+   :widths: 10 28 11 22 15 14
+
+   * - Ticker
+     - Contract Name
+     - Exchange
+     - Multiplier & Tick Value
+     - Weather Shifts
+     - EIA Gate
+   * - ``NG``
+     - Henry Hub Natural Gas Futures
+     - NYMEX
+     - 10,000 MMBtu ($10.00 / $0.001)
+     - Enabled (HDD/CDD)
+     - Enabled
+   * - ``MNG``
+     - Micro Henry Hub Natural Gas Futures
+     - NYMEX
+     - 1,000 MMBtu ($1.00 / $0.001)
+     - Enabled (HDD/CDD)
+     - Enabled
+   * - ``QG``
+     - E-mini Henry Hub Natural Gas Futures
+     - NYMEX
+     - 2,500 MMBtu ($12.50 / $0.005)
+     - Enabled (HDD/CDD)
+     - Enabled
+   * - ``MCL``
+     - Micro WTI Crude Oil Futures
+     - NYMEX
+     - 100 bbl ($1.00 / $0.01)
+     - Disabled
+     - Disabled
+   * - ``CL``
+     - Light Sweet Crude Oil (WTI) Futures
+     - NYMEX
+     - 1,000 bbl ($10.00 / $0.01)
+     - Disabled
+     - Disabled
+   * - ``RB``
+     - RBOB Gasoline Futures
+     - NYMEX
+     - 42,000 gal ($4.20 / $0.0001)
+     - Disabled
+     - Disabled
+   * - ``HO``
+     - NY Harbor ULSD (Heating Oil) Futures
+     - NYMEX
+     - 42,000 gal ($4.20 / $0.0001)
+     - Disabled
+     - Disabled
+   * - ``MNQ``
+     - Micro E-mini Nasdaq-100 Index Futures
+     - CME
+     - $2 x Index ($0.50 / 0.25 pt)
+     - Disabled
+     - Disabled
 
 Architecture Overview
 ---------------------
