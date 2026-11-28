@@ -2696,7 +2696,6 @@ Every qualifying futures tick is transformed by ``FuturesWeatherFeatureExtractor
 .. list-table:: QuantStream Futures Feature Vector Specification
    :header-rows: 1
    :widths: 8 26 18 48
-
 - - Index
   - Feature Name
   - Contract Scope
