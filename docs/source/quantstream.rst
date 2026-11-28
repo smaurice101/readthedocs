@@ -8,7 +8,7 @@ This document specifies the technical architecture for real-time quantitative fe
 
 Unlike Conventional Machine Learning (CML)—which relies on static, pre-trained global models—TML treats model fitting as a continuous, transient event bound directly to rolling offset windows in Apache Kafka.
 
-QuantStream can also autonmously trade futures contracts on NYMEX/CME such as: NG, MNG, QG, MCL, CL, RB, HO, MNQ 
+QuantStream can also autonmously trade futures contracts on NYMEX/CME such as: NG, MNG, QG, MCL, CL, RB, HO, MNQ .  See here for more details: :ref:`QuantStream Futures Documentation`
 
 .. list-table:: QuantStream Futures Contracts Reference
    :header-rows: 1
