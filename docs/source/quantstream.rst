@@ -2622,6 +2622,145 @@ QuantStream Futures eliminates equity-specific components (such as stock screene
 .. figure:: qsfutures.png
    :scale: 60%
 
+Transactional Machine Learning (TML) for Futures
+================================================
+
+Traditional quantitative pipelines treat markets like static snapshots—exporting batch files, querying slow SQL stores, and running periodic offline training jobs that already lag behind live order flow. **Transactional Machine Learning (TML)** is built on a fundamentally different principle: *fast data requires fast machine learning for fast decision-making*.
+
+In **QuantStream Futures**, TML operates directly over live streaming data—combining in-memory stream feature extraction, Apache Kafka transport, entity-specific models, and real-time probabilistic inference—to turn raw tick telemetry and meteorological forecast shifts into disciplined contract signals.
+
+Why TML Fits Futures Markets
+----------------------------
+
+Futures contracts such as Henry Hub Natural Gas (``NG``, ``MNG``, ``QG``), WTI Crude Oil and refined distillates (``CL``, ``MCL``, ``RB``, ``HO``), and Micro E-mini Nasdaq-100 (``MNQ``) react rapidly to order-flow impulses, volatility regimes, and scheduled or weather-driven supply-demand catalysts. TML gives QuantStream Futures four distinct architectural advantages:
+
+* **In-Memory Stream Processing Without Database Bottlenecks:** Features and predictions flow through Kafka topics and in-memory sliding windows without waiting on round-trip SQL queries or external real-time databases.
+* **Contract- / Entity-Aware Isolation:** Each contract stream maintains its own rolling tick history, session anchor, contract multiplier, weather-routing rule, and EIA event-gating policy rather than forcing heterogeneous contracts into a single blunt rule.
+* **Scale-Free Microstructure + Domain Exogenous Fusion:** Rather than feeding raw unscaled prices or static daily indicators into the model, QuantStream Futures pairs dimensionless tick-level dynamics with run-to-run GribStream degree-day revisions for natural gas contracts.
+* **Probability-Calibrated Execution:** Instead of acting on brittle threshold crossings alone, downstream TML inference publishes multi-class probabilities (``BUY``, ``SELL``, ``HOLD``) that are gated by ``minpredictionaccuracy`` before touching risk sizing or IBKR order routing.
+
+The 11-Dimensional Futures Feature Vector
+---------------------------------------
+
+Every qualifying futures tick is transformed by ``FuturesWeatherFeatureExtractor`` into an **11-element feature vector** (``feature_vector``) and named dictionary (``features_X``) inside a rolling window of ``lookback_window = 20`` ticks (with numerical stability guard ``eps = 1e-8``):
+
+.. list-table:: QuantStream Futures Feature Vector Specification
+   :header-rows: 1
+   :widths: 8 26 18 48
+
+   * - Index
+     - Feature Name
+     - Contract Scope
+     - Mathematical & Operational Meaning
+   * - ``0``
+     - ``x1_tick_return``
+     - All Futures
+     - Log return from the prior tick to the current tick: :math:`\ln(P_k / P_{k-1})`. Captures immediate directional impulse.
+   * - ``1``
+     - ``x2_session_return``
+     - All Futures
+     - Cumulative log return from the contract's session open: :math:`\ln(P_k / P_{\text{open}})`. Tracks intraday/session drift.
+   * - ``2``
+     - ``x4_range_drift``
+     - All Futures
+     - Position of the latest price within the active lookback range normalized by range width: :math:`(P_k - P_{\min}) / (\text{Range} + \varepsilon)`. Measures where price sits inside its recent trading band.
+   * - ``3``
+     - ``x6_realized_volatility``
+     - All Futures
+     - Sample standard deviation of consecutive log returns across the lookback window plus :math:`\varepsilon`. Quantifies local tick turbulence for dynamic regime context.
+   * - ``4``
+     - ``x8_sma_distance``
+     - All Futures
+     - Relative deviation of current price from the lookback simple moving average: :math:`(P_k - \text{SMA}) / (\text{SMA} + \varepsilon)`. Captures short-horizon mean reversion or extension.
+   * - ``5``
+     - ``x9_acceleration``
+     - All Futures
+     - Second-difference log return (change in tick return): :math:`x_1 - \ln(P_{k-1} / P_{k-2})`. Detects whether directional momentum is speeding up or fading.
+   * - ``6``
+     - ``delta_hdd_7d``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Run-to-run change in weighted 7-day Heating Degree Days (base ``65.0°F``) across Chicago, New York, and Houston; ``0.0`` for non-gas contracts.
+   * - ``7``
+     - ``delta_cdd_7d``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Run-to-run change in weighted 7-day Cooling Degree Days (base ``65.0°F``) across the same demand hub weights; ``0.0`` for non-gas contracts.
+   * - ``8``
+     - ``latest_hdd_7d``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Latest model-run 7-day weighted HDD level; ``0.0`` for non-gas contracts.
+   * - ``9``
+     - ``latest_cdd_7d``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Latest model-run 7-day weighted CDD level; ``0.0`` for non-gas contracts.
+   * - ``10``
+     - ``weather_has_shift``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Binary indicator (``1.0`` if :math:`|\Delta\text{HDD}_{7\text{d}}| > 10^{-6}` or :math:`|\Delta\text{CDD}_{7\text{d}}| > 10^{-6}`, else ``0.0``) flagging fresh forecast revisions; ``0.0`` for non-gas contracts.
+
+How Meteorological Shifts & EIA Events Work Together
+--------------------------------------------------
+
+Natural gas pricing sits at the intersection of weather-driven demand revisions and weekly inventory surprises:
+
+1. **Continuous Forecast Revision Tracking (``GribStreamShiftEngine``):**
+   Rather than relying on static temperature levels alone, ``GribStreamShiftEngine`` compares consecutive GFS forecast runs over overlapping valid lead times (``0h`` to ``168h``) across weighted demand centers—**Chicago (35%)**, **New York (35%)**, and **Houston (30%)**—converting Kelvin to Fahrenheit and integrating degree-day contributions hourly (:math:`\max(0, T_{\text{base}} - T_w) / 24` for HDD and :math:`\max(0, T_w - T_{\text{base}}) / 24` for CDD). Run-to-run deltas (``delta_hdd_7d`` and ``delta_cdd_7d``) surface new heating or cooling demand shocks as fresh model cycles arrive.
+
+2. **Storage Release Volatility Gating (``EiaScheduleTracker``):**
+   Weekly EIA natural gas storage releases frequently trigger abrupt liquidity gaps and whipsaws around the release timestamp in ``America/New_York`` time. For contracts marked ``eia_gated=True`` (``NG``, ``MNG``, ``QG``), ``maininteractivebrokers.py`` consults ``EiaScheduleTracker.is_eia_release_window(pre_minutes=..., post_minutes=...)``—combining dynamic schedule parsing, holiday/custom overrides, disk caching, and Thursday ``10:30`` ET fallback—to pause new entries during high-noise release windows while allowing risk exits to remain governed by ``FuturesRiskManager``.
+
+End-to-End TML Inference-to-Execution Lifecycle
+----------------------------------------------
+
+.. figure:: qsfutures2.png
+   :scale: 60%
+
+
+Sample Enriched Stream Payload
+------------------------------
+
+Below is an example of the JSON payload published to ``quantstream-futures-raw-data`` for a natural gas contract tick:
+
+.. code-block:: json
+
+   {
+     "asset_class": "FUT",
+     "symbol": "MNG",
+     "exchange": "NYMEX",
+     "contract_month": "202701",
+     "multiplier": 1000.0,
+     "timestamp_ms": 1764320000000,
+     "datetime_utc": "2026-11-28 15:53:20 UTC",
+     "date": "2026-11-28",
+     "price": 3.425,
+     "volume": 2.0,
+     "features_X": {
+       "x1_tick_return": 0.000584,
+       "x2_session_return": 0.004112,
+       "x4_range_drift": 0.725,
+       "x6_realized_volatility": 0.000419,
+       "x8_sma_distance": 0.001105,
+       "x9_acceleration": 0.000192,
+       "delta_hdd_7d": 4.85,
+       "delta_cdd_7d": 0.0,
+       "latest_hdd_7d": 112.4,
+       "latest_cdd_7d": 0.0,
+       "weather_has_shift": 1.0
+     },
+     "feature_vector": [
+       0.000584,
+       0.004112,
+       0.725,
+       0.000419,
+       0.001105,
+       0.000192,
+       4.85,
+       0.0,
+       112.4,
+       0.0,
+       1.0
+     ]
+   }
+
 Core Execution Stages
 ~~~~~~~~~~~~~~~~~~~~~
 
