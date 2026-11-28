@@ -2686,7 +2686,7 @@ Why QuantStream Futures + TML Exceeds Commercial Tools
 When Commercial Tools Still Fit
 -------------------------------
 
-Commercial platforms remain useful for rapid out-of-the-box historical data access or quick template prototyping when you prefer not to manage your own streaming infrastructure or market data adapters. For custom streaming machine learning, domain-specific weather and event gating, contract-level dollar risk enforcement, and full infrastructure ownership, QuantStream Futures provides a stronger foundation.
+Commercial platforms remain useful for rapid out-of-the-box historical data access or quick template prototyping when you prefer not to manage your own streaming infrastructure or market data adapters. **For custom streaming machine learning, domain-specific weather and event gating, contract-level dollar risk enforcement, and full infrastructure ownership, QuantStream Futures provides a stronger foundation.**
 
 The 11-Dimensional Futures Feature Vector
 ---------------------------------------
