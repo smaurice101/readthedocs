@@ -2688,8 +2688,8 @@ When Commercial Tools Still Fit
 
 Commercial platforms remain useful for rapid out-of-the-box historical data access or quick template prototyping when you prefer not to manage your own streaming infrastructure or market data adapters. **For custom streaming machine learning, domain-specific weather and event gating, contract-level dollar risk enforcement, and full infrastructure ownership, QuantStream Futures provides a stronger foundation.**
 
-The 11-Dimensional Futures Feature Vector
----------------------------------------
+The 11-Dimensional Futures Feature Vector for Transactional Machine Learning (TML)
+----------------------------------------------------------------------------
 
 Every qualifying futures tick is transformed by ``FuturesWeatherFeatureExtractor`` into an **11-element feature vector** (``feature_vector``) and named dictionary (``features_X``) inside a rolling window of ``lookback_window = 20`` ticks (with numerical stability guard ``eps = 1e-8``):
 
