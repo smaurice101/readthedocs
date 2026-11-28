@@ -2746,6 +2746,8 @@ Every qualifying futures tick is transformed by ``FuturesWeatherFeatureExtractor
      - Gas (``NG``, ``MNG``, ``QG``)
      - Binary indicator (``1.0`` if :math:`|\Delta\text{HDD}_{7\text{d}}| > 10^{-6}` or :math:`|\Delta\text{CDD}_{7\text{d}}| > 10^{-6}`, else ``0.0``) flagging fresh forecast revisions; ``0.0`` for non-gas contracts.
 
+QuantStream uses a multi-nomial logistic regression to predict Buy/Sell/Hold using same decision rules as for equities see :ref:`Decision Rule Formulation With Independent Variables`
+
 How Meteorological Shifts & EIA Events Work Together
 --------------------------------------------------
 
