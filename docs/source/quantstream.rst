@@ -2485,6 +2485,307 @@ Output DataFrame Schema
      - ``str``
      - Final pruning flag (``yes`` for liquidation, ``no`` to hold).
 
+QuantStream Futures Documentation
+=================================
+
+**QuantStream Futures** is an isolated, futures-only real-time streaming, feature engineering, risk management, and Interactive Brokers (IBKR) execution pipeline designed to run in its own container or runtime environment separate from equities workflows.
+
+.. contents:: Table of Contents
+   :depth: 3
+   :local:
+
+Architecture Overview
+---------------------
+
+QuantStream Futures eliminates equity-specific components (such as stock screeners, deadwood analyzers, share-based fee models, and stock contract routing) and models futures contracts directly using contract multipliers, tick sizes, contract months, dollar-denominated risk limits, GribStream weather shifts, and dynamic U.S. Energy Information Administration (EIA) storage release windows.
+
+.. figure:: qsfutures.png
+   :scale: 60%
+
+Core Execution Stages
+~~~~~~~~~~~~~~~~~~~~~
+
+1. **Ingestion & Weather Shift Computation (`run_futures.py`, `gribstream.py`)**
+   Futures ticks are queued into ``tick_queue`` and processed by ``FuturesWeatherFeatureExtractor``. For natural gas contracts flagged with ``use_weather=True`` (``MNG``, ``NG``, ``QG``), ``GribStreamShiftEngine`` queries consecutive GribStream ``/runs`` forecast cycles across weighted reference cities (Chicago, New York, and Houston) and computes run-to-run 7-day Heating Degree Day (HDD) and Cooling Degree Day (CDD) deltas. Non-gas contracts receive zeroed weather features while preserving contract metadata.
+
+2. **Streaming & ML Inference Transport (`maadstml`, Kafka, WebSocket)**
+   Enriched feature payloads are published to Kafka (default topic: ``quantstream-futures-raw-data``). Downstream transactional ML inference publishes class probabilities to ``iot-ml-prediction-results-output``, which are consumed over WebSocket (default URI: ``ws://127.0.0.1:6060/ws``) by ``maininteractivebrokers.py``.
+
+3. **EIA Event Gating, Sizing & Risk Enforcement (`eia_dynamic_schedule.py`, `traderiskmanager.py`)**
+   Incoming signals are filtered by probability confidence, gated during configurable pre/post EIA storage report windows in ``America/New_York`` time for EIA-gated contracts, sized in whole contracts bounded by trade budget and contract limits, and checked against dollar stop-loss, net dollar take-profit, holding duration, and daily realized loss kill-switches.
+
+4. **IBKR Futures Order Routing & Audit Logging (`tradingEngineIBKR.py`, `commonfunctions.py`)**
+   When trading status is ``YES`` and ``QSTEST`` is ``0`` or ``1``, ``FuturesTradingEngine`` connects via ``ib_async``, qualifies the target ``Future`` contract on its exchange (``NYMEX``, ``CME``), rounds limit prices to tick increments, enforces limit-order timeout cancellation, reconciles fills and realized P&L/commissions, writes CSV trade logs, and records timestamped audit logs.
+
+Module Reference
+----------------
+
+``futures_contracts.py``
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Defines contract specifications and ``ib_async.Future`` builders.
+
+* ``FutureSpec``: Frozen dataclass storing ``symbol``, ``exchange``, ``currency``, ``multiplier``, ``tick_size``, ``tick_value_usd``, ``contract_month``, ``use_weather``, ``eia_gated``, and ``commission_per_contract``.
+* ``FUTURES_SPECS``: Built-in registry covering ``MNG``, ``NG``, ``QG``, ``MCL``, ``CL``, ``RB``, ``HO``, and ``MNQ``.
+* ``get_future_spec(symbol, contract_month="", exchange_override=None, multiplier_override=None, commission_override=None)``: Resolves a ``FutureSpec`` for known or custom futures symbols with optional overrides.
+* ``build_ib_future_contract(spec)``: Constructs an ``ib_async.Future`` instance using ``lastTradeDateOrContractMonth`` when specified, or a front-month contract lookup when omitted.
+
+``gribstream.py``
+~~~~~~~~~~~~~~~
+
+Computes scale-free tick microstructure features and run-to-run GribStream degree-day shifts.
+
+* ``FuturesTickExtractor``: Maintains per-symbol rolling price buffers (default ``lookback_window=20``) and computes six features: ``x1_tick_return``, ``x2_session_return``, ``x4_range_drift``, ``x6_realized_volatility``, ``x8_sma_distance``, and ``x9_acceleration``.
+* ``GribStreamShiftEngine``: Posts to ``https://gribstream.com/api/v2/{dataset}/runs`` (default ``dataset="gfs"``, ``lookback_hours=18``, ``0h`` to ``168h`` lead times, ``65.0°F`` HDD/CDD bases) and computes ``delta_hdd_7d``, ``delta_cdd_7d``, ``latest_hdd_7d``, ``latest_cdd_7d``, and ``weather_has_shift`` across overlapping forecast valid times.
+* ``FuturesWeatherFeatureExtractor``: Combines tick features and weather features into ``features_X`` and the 11-element ``feature_vector`` alongside ``asset_class="FUT"``, ``exchange``, ``contract_month``, and ``multiplier``.
+
+``eia_dynamic_schedule.py``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Tracks EIA Weekly Natural Gas Storage release schedules with holiday awareness, caching, and fallback rules.
+
+* ``EiaScheduleTracker``: Loads optional JSON overrides from ``EIA_SCHEDULE_OVERRIDES_JSON`` and a disk cache file (``EIA_SCHEDULE_CACHE_FILE``), periodically refreshes from ``https://ir.eia.gov/ngs/schedule.html``, defaults to Thursday ``10:30`` ET when no override exists for a Thursday, and checks whether ``now_et`` falls within ``[release - pre_minutes, release + post_minutes]`` via ``is_eia_release_window()``.
+
+``commonfunctions.py``
+~~~~~~~~~~~~~~~~~~~~~~
+
+Provides futures configuration parsing, trading status file management, and audit logging.
+
+* ``load_futures_configs(ini_path=None)``: Reads ``[FuturesSettings]`` from ``FUTURES_INI_PATH`` (default ``/rawdata/qs_tradedata/qsfutures.ini``) and returns a normalized configuration dictionary.
+* ``write_futures_log(message, ini_path=None)``: Appends ISO-8601 Eastern Time entries to ``{FUTURES_LOG_DIR}/{YYYY-MM-DD}_{market}_{exchange}_FUT_audit.txt``.
+* ``set_trading_status(status)`` / ``get_trading_status()``: Persists and reads ``YES`` or ``NO`` in ``FUTURES_STATUS_PATH``.
+
+``traderiskmanager.py``
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Enforces contract-level sizing, budget commitment, dollar stops/targets, and daily loss limits.
+
+* ``FuturesRiskManager``: Tracks open positions, entry prices, contract counts, open/closed timestamps, reserved buy notional, daily trade count, and cumulative realized P&L in USD.
+* ``calculate_contracts(symbol, price)``: Computes integer contract quantity bounded by ``max_contracts_per_trade``, remaining ``max_open_contracts``, and remaining ``trade_budget`` divided by ``price * multiplier``.
+* ``can_execute_trade(symbol, signal, contracts, price, test_mode=2)``: Evaluates daily realized loss kill-switch (``max_daily_loss_usd``), duplicate/position/trade/re-entry caps, budget limits on ``BUY``, and emergency loss (``1.5 * trade_loss_usd``), minimum hold time, dollar stop-loss (``trade_loss_usd``), net dollar take-profit (``take_profit_usd`` after round-trip contract commissions), and maximum holding days (``maxdaysonbooks``) on ``SELL``.
+* ``update_state(...)``: Updates position averages/closures, realized P&L (preferring IBKR ``realizedPNL`` or commission reports when provided), and appends rows to ``*_FUT_trade_log.csv``.
+
+``tradingEngineIBKR.py``
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Manages async IBKR connectivity, contract qualification, order placement, limit timeout cancellation, and fill callbacks.
+
+* ``FuturesTradingEngine``: Wraps ``ib_async.IB``, qualifies futures contracts via ``qualifyContractsAsync``, snaps limit prices to ``minTick`` (or ``spec.tick_size``), cancels unfilled limit orders after ``lmt_max_hold_seconds``, prevents duplicate in-flight orders per symbol, syncs positions, and dispatches fill updates to ``FuturesRiskManager``.
+
+``maininteractivebrokers.py``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Consumes prediction events from WebSocket and coordinates signal gating, risk checks, and execution.
+
+* ``get_signal_from_probabilities(min_acc, multiprob_str)``: Maps class IDs (``1:BUY``, ``2:SELL``, ``3:HOLD``) and returns ``HOLD`` if the highest probability is below ``minpredictionaccuracy``.
+* ``handle_future_reads(...)`` & ``run_futures_execution(test_mode=2)``: Applies the EIA release window gate for ``eia_gated`` contracts, sizes and validates orders through ``FuturesRiskManager``, routes live/paper orders to ``FuturesTradingEngine`` when trading is ``YES`` and ``test_mode`` is ``0`` or ``1``, or records simulated state updates otherwise.
+
+``run_futures.py``
+~~~~~~~~~~~~~~~~
+
+Main entrypoint for the futures container/process.
+
+* Initializes trading status from ``QSTEST`` (``0`` sets ``YES``, ``2`` sets ``NO``), loads ``[FuturesSettings]``, starts the feature enrichment worker thread and IBKR execution thread, and supports optional file replay when ``QSTEST=1`` and ``FUT_REPLAY_FILE`` is set.
+
+Configuration Reference (``qsfutures.ini``)
+-------------------------------------------
+
+.. list-table:: [FuturesSettings] Parameters
+   :header-rows: 1
+   :widths: 28 16 56
+
+   * - Key
+     - Default
+     - Description
+   * - ``symbols``
+     - ``MNG``
+     - Comma-separated list of futures root symbols to trade.
+   * - ``active_contract_month``
+     - ``202701``
+     - Contract month/date string (``YYYYMM`` or ``YYYYMMDD``) passed to IBKR futures qualification; blank uses front contract lookup.
+   * - ``market``
+     - ``US``
+     - Market identifier used in CSV and audit log filenames.
+   * - ``exchange`` / ``exchangename``
+     - ``NYMEX``
+     - Default exchange identifier for futures contracts and logs.
+   * - ``broker`` / ``brokerurl``
+     - ``Interactive_Brokers``
+     - Broker label and reference URL recorded in configuration and logs.
+   * - ``default_multiplier``
+     - ``1000``
+     - Default contract multiplier reference in configuration.
+   * - ``tick_size`` / ``tick_value_usd``
+     - ``0.001`` / ``1.00``
+     - Default minimum price increment and dollar value per tick.
+   * - ``max_contracts_per_trade``
+     - ``1``
+     - Maximum contracts allowed per single entry order.
+   * - ``max_open_contracts``
+     - ``1``
+     - Maximum aggregate open contracts across positions.
+   * - ``max_open_positions``
+     - ``2``
+     - Maximum number of concurrent open symbol positions.
+   * - ``tradebudget``
+     - ``50000``
+     - Maximum total notional capital commitment allowed across open and reserved positions (USD).
+   * - ``margin_reserve_pct``
+     - ``0.25``
+     - Margin reserve percentage parameter in configuration.
+   * - ``tradelossnotexceed_usd``
+     - ``25.00``
+     - Dollar stop-loss threshold per position before commissions (USD).
+   * - ``take_profit_usd``
+     - ``40.00``
+     - Net dollar take-profit target after round-trip contract commissions (USD).
+   * - ``max_daily_loss_usd``
+     - ``75.00``
+     - Daily realized loss kill-switch threshold that blocks new ``BUY`` entries.
+   * - ``minholdseconds``
+     - ``5``
+     - Minimum seconds a position must be held before standard profit/day exits trigger.
+   * - ``minentryeconds``
+     - ``2``
+     - Minimum cooldown seconds after closing a symbol before re-entering.
+   * - ``mindaysonbooks``
+     - ``1``
+     - Minimum calendar days on books metadata value.
+   * - ``maxdaysonbooks``
+     - ``5``
+     - Maximum calendar days a position may remain open before forced exit signal approval.
+   * - ``maxtrades``
+     - ``20``
+     - Maximum daily ``BUY`` trades allowed (``-1`` for unlimited).
+   * - ``roll_days_before_expiry``
+     - ``5``
+     - Roll window lead-time parameter in configuration.
+   * - ``eia_pause_pre_minutes``
+     - ``5``
+     - Minutes prior to an EIA release to pause new entries on EIA-gated contracts.
+   * - ``eia_pause_post_minutes``
+     - ``5``
+     - Minutes after an EIA release to pause new entries on EIA-gated contracts.
+   * - ``cost_per_contract_usd``
+     - ``1.50``
+     - Fallback per-contract commission used when IBKR commission reports are unavailable.
+   * - ``addlimitorder``
+     - ``0``
+     - ``1`` submits ``LMT`` orders; ``0`` submits ``MKT`` orders.
+   * - ``limitordermaxhold``
+     - ``25``
+     - Seconds before an unfilled ``LMT`` order is automatically canceled.
+   * - ``minpredictionaccuracy``
+     - ``0.65``
+     - Minimum class probability required to emit ``BUY`` or ``SELL`` instead of ``HOLD``.
+   * - ``autoqsagentstrategy``
+     - ``1``
+     - Strategy automation flag in configuration.
+
+Environment Variables
+-------------------
+
+.. list-table:: Runtime Environment Variables
+   :header-rows: 1
+   :widths: 32 18 50
+
+   * - Variable
+     - Default
+     - Purpose
+   * - ``QSTEST``
+     - ``2``
+     - Execution mode: ``0`` enables live/paper trading (sets status ``YES``), ``1`` enables replay/broker path, ``2`` runs simulation/observation (sets status ``NO``).
+   * - ``FUTURES_INI_PATH``
+     - ``/rawdata/qs_tradedata/qsfutures.ini``
+     - Path to the futures ``.ini`` configuration file.
+   * - ``FUTURES_DATA_DIR``
+     - ``/rawdata/qs_tradedata``
+     - Directory for daily futures CSV trade logs.
+   * - ``FUTURES_LOG_DIR``
+     - ``/rawdata/qs_tradedata/logs``
+     - Directory for daily futures audit log files.
+   * - ``FUTURES_STATUS_PATH``
+     - ``/rawdata/qs_tradedata/futures_tradingstatus.txt``
+     - File storing current trading enablement status (``YES`` or ``NO``).
+   * - ``GRIBSTREAM_API_KEY``
+     - *(empty)*
+     - Bearer token for GribStream ``/runs`` forecast queries.
+   * - ``FUT_DEFAULT_EXCHANGE``
+     - ``NYMEX``
+     - Fallback exchange for custom symbols not listed in ``FUTURES_SPECS``.
+   * - ``FUT_REPLAY_FILE``
+     - *(empty)*
+     - Path to newline-delimited JSON tick file used when ``QSTEST=1``.
+   * - ``FUT_SIGNAL_WS_URI``
+     - ``ws://127.0.0.1:6060/ws``
+     - WebSocket endpoint streaming prediction events.
+   * - ``VIPER_HOST`` / ``VIPER_PORT``
+     - ``https://127.0.0.1`` / ``5050``
+     - Kafka producer endpoint host and port for ``maadstml.viperproducetotopic``.
+   * - ``VIPER_TOKEN``
+     - *(empty)*
+     - Authentication token for Kafka production and WebSocket topic initialization.
+   * - ``VIPER_FUT_RAW_TOPIC``
+     - ``quantstream-futures-raw-data``
+     - Kafka topic receiving enriched futures feature JSON payloads.
+   * - ``VIPER_FUT_TOPIC``
+     - ``iot-ml-prediction-results-output``
+     - Prediction topic requested over the signal WebSocket.
+   * - ``VIPER_TOPICTYPE``
+     - ``prediction``
+     - Topic type sent during WebSocket subscription.
+   * - ``VIPER_CONSUMERID``
+     - ``ibkr_futures_bot``
+     - Consumer identifier sent during WebSocket subscription.
+   * - ``VIPER_OFFSET`` / ``VIPER_ROLLBACKOFFSET``
+     - ``-1`` / ``50``
+     - Stream offset and rollback offset configuration.
+   * - ``VIPER_GROUPID`` / ``VIPER_SECURE``
+     - *(empty)* / ``1``
+     - Consumer group ID and TLS flag for WebSocket subscription.
+   * - ``IBKRHOST`` / ``IBKRPORT``
+     - ``127.0.0.1`` / ``7497``
+     - TWS or IB Gateway host and socket port.
+   * - ``IBKRCLIENTID``
+     - random ``100..9999``
+     - Client ID used when connecting to IBKR.
+   * - ``EIA_SCHEDULE_CACHE_FILE``
+     - *(empty)*
+     - Optional file path for caching parsed EIA storage release times.
+   * - ``EIA_SCHEDULE_OVERRIDES_JSON``
+     - *(empty)*
+     - JSON object mapping ``YYYY-MM-DD`` strings to ``[hour, minute]`` in Eastern Time.
+
+Deployment & Operations Guide
+-----------------------------
+
+Dry-Run Validation (``QSTEST=2``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Start with ``QSTEST=2`` so ``futures_tradingstatus.txt`` is set to ``NO`` and no live/paper orders are transmitted to IBKR:
+
+.. code-block:: bash
+
+   export QSTEST=2
+   export FUTURES_INI_PATH=/rawdata/qs_tradedata/qsfutures.ini
+   export GRIBSTREAM_API_KEY="your_gribstream_token"
+   python3 run_futures.py
+
+Verify that:
+
+1. Ticks pushed into ``tick_queue`` produce 11-element ``feature_vector`` payloads with live weather shifts on gas symbols (``MNG``, ``NG``, ``QG``) and zeros on non-gas symbols.
+2. EIA gate logs appear when testing inside an EIA release window for EIA-gated contracts.
+3. Simulated entries, exits, contract counts, and dollar P&L are written cleanly to ``*_FUT_trade_log.csv`` and ``*_FUT_audit.txt``.
+
+Live / Paper Execution (``QSTEST=0``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Before enabling live/paper order routing:
+
+1. Confirm TWS or IB Gateway is reachable at ``IBKRHOST:IBKRPORT`` and API socket connections are permitted.
+2. Verify ``active_contract_month`` (for example, ``202701``) is valid for your target contract and start conservatively with ``max_contracts_per_trade = 1`` and ``max_open_contracts = 1``.
+3. Launch with ``QSTEST=0`` and monitor ``*_FUT_audit.txt`` and ``*_FUT_trade_log.csv`` for order placement, fills, and daily loss guard status.
+
 License & Disclaimer
 ====================
 
