@@ -2696,58 +2696,59 @@ Every qualifying futures tick is transformed by ``FuturesWeatherFeatureExtractor
 .. list-table:: QuantStream Futures Feature Vector Specification
    :header-rows: 1
    :widths: 8 26 18 48
-- - Index
-  - Feature Name
-  - Contract Scope
-  - Mathematical & Operational Meaning
-- - ``0``
-  - ``x1_tick_return``
-  - All Futures
-  - Log return from the prior tick to the current tick: :math:`\ln(P_k / P_{k-1})`. Captures immediate directional impulse.
-- - ``1``
-  - ``x2_session_return``
-  - All Futures
-  - Cumulative log return from the contract's session open: :math:`\ln(P_k / P_{\text{open}})`. Tracks intraday/session drift.
-- - ``2``
-  - ``x4_range_drift``
-  - All Futures
-  - Position of the latest price within the active lookback range normalized by range width: :math:`(P_k - P_{\min}) / (\text{Range} + \varepsilon)`. Measures where price sits inside its recent trading band.
-- - ``3``
-  - ``x6_realized_volatility``
-  - All Futures
-  - Sample standard deviation of consecutive log returns across the lookback window plus :math:`\varepsilon`. Quantifies local tick turbulence for dynamic regime context.
-- - ``4``
-  - ``x8_sma_distance``
-  - All Futures
-  - Relative deviation of current price from the lookback simple moving average: :math:`(P_k - \text{SMA}) / (\text{SMA} + \varepsilon)`. Captures short-horizon mean reversion or extension.
-- - ``5``
-  - ``x9_acceleration``
-  - All Futures
-  - Second-difference log return (change in tick return): :math:`x_1 - \ln(P_{k-1} / P_{k-2})`. Detects whether directional momentum is speeding up or fading.
-- - ``6``
-  - ``delta_hdd_7d``
-  - Gas (``NG``, ``MNG``, ``QG``)
-  - Run-to-run change in weighted 7-day Heating Degree Days (base ``65.0°F``) across Chicago, New York, and Houston; ``0.0`` for non-gas contracts.
-- - ``7``
-  - ``delta_cdd_7d``
-  - Gas (``NG``, ``MNG``, ``QG``)
-  - Run-to-run change in weighted 7-day Cooling Degree Days (base ``65.0°F``) across the same demand hub weights; ``0.0`` for non-gas contracts.
-- - ``8``
-  - ``latest_hdd_7d``
-  - Gas (``NG``, ``MNG``, ``QG``)
-  - Latest model-run 7-day weighted HDD level; ``0.0`` for non-gas contracts.
-- - ``9``
-  - ``latest_cdd_7d``
-  - Gas (``NG``, ``MNG``, ``QG``)
-  - Latest model-run 7-day weighted CDD level; ``0.0`` for non-gas contracts.
-- - ``10``
-  - ``weather_shift``
-  - Gas (``NG``, ``MNG``, ``QG``)
-  - Bounded, signed degree-day revision indicator in :math:`[-1, 1]`, typically :math:`\tanh\big((\Delta\text{HDD}_{7\text{d}} + w_{\text{cdd}}\Delta\text{CDD}_{7\text{d}}) / s\big)` (with optional short-window shift blending); ``0.0`` for non-gas contracts.
-- - ``11``
-  - ``weather_has_shift``
-  - Gas (``NG``, ``MNG``, ``QG``)
-  - Binary indicator (``1.0`` when forecast revision magnitude meets the material shift threshold, else ``0.0``) flagging significant run-to-run weather shifts; ``0.0`` for non-gas contracts.
+
+   * - Index
+     - Feature Name
+     - Contract Scope
+     - Mathematical & Operational Meaning
+   * - ``0``
+     - ``x1_tick_return``
+     - All Futures
+     - Log return from the prior tick to the current tick: :math:`\ln(P_k / P_{k-1})`. Captures immediate directional impulse.
+   * - ``1``
+     - ``x2_session_return``
+     - All Futures
+     - Cumulative log return from the contract's session open: :math:`\ln(P_k / P_{\text{open}})`. Tracks intraday/session drift.
+   * - ``2``
+     - ``x4_range_drift``
+     - All Futures
+     - Position of the latest price within the active lookback range normalized by range width: :math:`(P_k - P_{\min}) / (\text{Range} + \varepsilon)`. Measures where price sits inside its recent trading band.
+   * - ``3``
+     - ``x6_realized_volatility``
+     - All Futures
+     - Sample standard deviation of consecutive log returns across the lookback window plus :math:`\varepsilon`. Quantifies local tick turbulence for dynamic regime context.
+   * - ``4``
+     - ``x8_sma_distance``
+     - All Futures
+     - Relative deviation of current price from the lookback simple moving average: :math:`(P_k - \text{SMA}) / (\text{SMA} + \varepsilon)`. Captures short-horizon mean reversion or extension.
+   * - ``5``
+     - ``x9_acceleration``
+     - All Futures
+     - Second-difference log return (change in tick return): :math:`x_1 - \ln(P_{k-1} / P_{k-2})`. Detects whether directional momentum is speeding up or fading.
+   * - ``6``
+     - ``delta_hdd_7d``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Run-to-run change in weighted 7-day Heating Degree Days (base ``65.0°F``) across Chicago, New York, and Houston; ``0.0`` for non-gas contracts.
+   * - ``7``
+     - ``delta_cdd_7d``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Run-to-run change in weighted 7-day Cooling Degree Days (base ``65.0°F``) across the same demand hub weights; ``0.0`` for non-gas contracts.
+   * - ``8``
+     - ``latest_hdd_7d``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Latest model-run 7-day weighted HDD level; ``0.0`` for non-gas contracts.
+   * - ``9``
+     - ``latest_cdd_7d``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Latest model-run 7-day weighted CDD level; ``0.0`` for non-gas contracts.
+   * - ``10``
+     - ``weather_shift``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Bounded, signed degree-day revision indicator in :math:`[-1, 1]`, typically :math:`\tanh\big((\Delta\text{HDD}_{7\text{d}} + w_{\text{cdd}}\Delta\text{CDD}_{7\text{d}}) / s\big)` (with optional short-window shift blending); ``0.0`` for non-gas contracts.
+   * - ``11``
+     - ``weather_has_shift``
+     - Gas (``NG``, ``MNG``, ``QG``)
+     - Binary indicator (``1.0`` when forecast revision magnitude meets the material shift threshold, else ``0.0``) flagging significant run-to-run weather shifts; ``0.0`` for non-gas contracts.
 
 QuantStream uses a multi-nomial logistic regression to predict Buy/Sell/Hold using same decision rules as for equities see :ref:`Decision Rule Formulation With Independent Variables`
 
