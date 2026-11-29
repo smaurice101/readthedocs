@@ -2769,6 +2769,24 @@ QuantStream Futures End-to-End TML Inference-to-Execution Lifecycle
 .. figure:: qsfutures3.png
    :scale: 60%
 
+Stage-by-Stage Responsibilities
+""""""""""""""""""""""""""""""
+
+* **TML Streaming & Feature Engine:** 
+
+   - Maintains bounded rolling windows per contract in memory and computes stationary, scale-invariant features so model weights generalize across contracts with different price levels and multipliers without raw-price drift.
+
+* **Screener & Deadwood Modules:**
+
+  - Runs on a slower cadence to rank liquid, non-expiring contracts, tag regimes (Bull Trend, Bear Trend, Chop-Deadwood), and flag stagnant open positions or contracts approaching expiration (Days_To_Expiry <= roll_exit_days).
+
+* **Trading Loop / Signal Router:**
+
+   - Acts as the traffic cop—rejecting entries into choppy/deadwood regimes, prioritizing exit/roll signals (SELL to close long, COVER to close short) ahead of new entries, and reserving/releasing notional budget around order dispatch.   
+
+* **FuturesRiskManager & FuturesTradingEngine:**
+
+  - Enforce hard dollar stops, take-profit targets, max holding days, daily loss limits, IBKR contract qualification, tick rounding, limit-order timeout cancellation, and async fill reconciliation (_on_fill $\rightarrow$ tracker.update_state).
 
 Sample Enriched Stream Payload
 ------------------------------
