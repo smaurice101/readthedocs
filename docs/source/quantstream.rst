@@ -2817,6 +2817,7 @@ Below is an example of the JSON payload published to ``quantstream-futures-raw-d
        "delta_cdd_7d": 0.0,
        "latest_hdd_7d": 112.4,
        "latest_cdd_7d": 0.0,
+       "weather_shift": -0.417,
        "weather_has_shift": 1.0
      },
      "feature_vector": [
@@ -2830,6 +2831,7 @@ Below is an example of the JSON payload published to ``quantstream-futures-raw-d
        0.0,
        112.4,
        0.0,
+       -0.417,
        1.0
      ]
    }
