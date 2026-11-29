@@ -2763,10 +2763,10 @@ Natural gas pricing sits at the intersection of weather-driven demand revisions 
 2. **Storage Release Volatility Gating (``EiaScheduleTracker``):**
    Weekly EIA natural gas storage releases frequently trigger abrupt liquidity gaps and whipsaws around the release timestamp in ``America/New_York`` time. For contracts marked ``eia_gated=True`` (``NG``, ``MNG``, ``QG``), ``maininteractivebrokers.py`` consults ``EiaScheduleTracker.is_eia_release_window(pre_minutes=..., post_minutes=...)``—combining dynamic schedule parsing, holiday/custom overrides, disk caching, and Thursday ``10:30`` ET fallback—to pause new entries during high-noise release windows while allowing risk exits to remain governed by ``FuturesRiskManager``.
 
-End-to-End TML Inference-to-Execution Lifecycle
-----------------------------------------------
+QuantStream Futures End-to-End TML Inference-to-Execution Lifecycle
+--------------------------------------------------------------
 
-.. figure:: qsfutures2.png
+.. figure:: qsfutures3.png
    :scale: 60%
 
 
