@@ -2786,7 +2786,7 @@ Stage-by-Stage Responsibilities
 
 * **FuturesRiskManager & FuturesTradingEngine:**
 
-  - Enforce hard dollar stops, take-profit targets, max holding days, daily loss limits, IBKR contract qualification, tick rounding, limit-order timeout cancellation, and async fill reconciliation (_on_fill $\rightarrow$ tracker.update_state).
+  - Enforce hard dollar stops, take-profit targets, max holding days, daily loss limits, IBKR contract qualification, tick rounding, limit-order timeout cancellation, and async fill reconciliation (_on_fill :math:`\rightarrow` tracker.update_state).
 
 Sample Enriched Stream Payload
 ------------------------------
