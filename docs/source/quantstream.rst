@@ -2788,10 +2788,10 @@ Stage-by-Stage Responsibilities
 
   - Enforce hard dollar stops, take-profit targets, max holding days, daily loss limits, IBKR contract qualification, tick rounding, limit-order timeout cancellation, and async fill reconciliation (_on_fill :math:`\rightarrow` tracker.update_state).
 
-Sample Enriched Stream Payload
-------------------------------
+Sample Enriched Stream Payload with RAW Futures Data
+-----------------------------------------------------
 
-This is sample Futures Raw data that needed (this is a similar structure to the Equity data):
+This is sample Futures Raw data that needed (this is a similar structure to the Equity data): see :ref:`Finnhub Raw Data Used to Extract Features`
 
 .. code-block:: json
 
