@@ -2791,6 +2791,45 @@ Stage-by-Stage Responsibilities
 Sample Enriched Stream Payload
 ------------------------------
 
+This is sample Futures Raw data that needed (this is a similar structure to the Equity data):
+
+.. code-block:: json
+
+      {
+        "type": "trade",
+        "data": [
+          {
+            "t": 1794427812656,
+            "p": 3.491,
+            "v": 2,
+            "c": ["GLOBEX"],
+            "s": "NGF27"
+          },
+          {
+            "t": 1794427813120,
+            "p": 83.08,
+            "v": 1,
+            "c": ["GLOBEX"],
+            "s": "MCLF27"
+          },
+          {
+            "t": 1794427813540,
+            "p": 26765.0,
+            "v": 3,
+            "c": ["GLOBEX"],
+            "s": "MNQZ26"
+          },
+          {
+            "t": 1794427814015,
+            "p": 3668.5,
+            "v": 1,
+            "c": ["GLOBEX"],
+            "s": "MGCG27"
+          }
+        ]
+      }
+      
+
 Below is an example of the JSON payload published to ``quantstream-futures-raw-data`` for a natural gas contract tick:
 
 .. code-block:: json
