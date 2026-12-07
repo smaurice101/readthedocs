@@ -937,8 +937,8 @@ Environment Variables (``--env``)
 
 ``MARKET_DATA_SOURCE``
    You can set data source to: finnhub, or ibkr
-   ``MARKET_DATA_SOURCE``="finnhub" will use finnhub as data source
-   ``MARKET_DATA_SOURCE``="ibkr" will use Interactive Data as data source
+   ``MARKET_DATA_SOURCE`` ="finnhub" will use finnhub as data source
+   ``MARKET_DATA_SOURCE`` ="ibkr" will use Interactive Data as data source
 
 Image Reference
 ---------------
