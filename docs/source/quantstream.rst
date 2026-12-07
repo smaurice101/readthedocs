@@ -761,8 +761,10 @@ QuantStream runs in a Docker container: `https://hub.docker.com/r/maadsdocker/qu
    --env IBKRHOST=host.docker.internal \
    --env IBKRPORT=7497 \
    --env IBKRCLIENTID=99 \
+   --env IBKR_MD_CLIENT_ID=149 \
    --env IBKRUSERNAME= \
    --env IBKRPASSWORD= \ 
+   --env MARKET_DATA_SOURCE=finnhub \
    --env MAXSTOCKS=50 \
    maadsdocker/quantstream-3f10-ml-amd64-public:latest
 
@@ -939,6 +941,9 @@ Environment Variables (``--env``)
    You can set data source to: finnhub, or ibkr
    ``MARKET_DATA_SOURCE=finnhub`` will use finnhub as data source
    ``MARKET_DATA_SOURCE=ibkr`` will use Interactive Data as data source
+
+``IBKR_MD_CLIENT_ID``
+    You can set the unique clientId for IBKR market data stream.
 
 Image Reference
 ---------------
