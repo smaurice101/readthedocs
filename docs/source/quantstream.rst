@@ -935,6 +935,11 @@ Environment Variables (``--env``)
 ``MAXSTOCKS=50``
    Caps the maximum number of stocks processed by the workflow.
 
+``MARKET_DATA_SOURCE``
+   You can set data source to: finnhub, or ibkr
+   ``MARKET_DATA_SOURCE``="finnhub" will use finnhub as data source
+   ``MARKET_DATA_SOURCE``="ibkr" will use Interactive Data as data source
+
 Image Reference
 ---------------
 
